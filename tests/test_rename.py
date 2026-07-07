@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from devkit.cli import cli
-from devkit.commands.rename import RenamePlanError, build_plan
+from devkit.commands.rename import RenameOp, RenamePlanError, apply_plan, build_plan
 
 
 def _make_files(tmp_path: Path, *names: str) -> list[Path]:
@@ -72,6 +72,40 @@ def test_invalid_regex_is_usage_error(runner, tmp_path: Path) -> None:
     result = runner.invoke(cli, ["rename", str(files[0]), "--pattern", "([a-z"])
     assert result.exit_code == 2
     assert "invalid --pattern" in result.stderr
+
+
+def test_apply_plan_handles_cyclic_swap_without_data_loss(tmp_path: Path) -> None:
+    # a.txt <-> b.txt is a cycle: a naive sequential rename would clobber one of
+    # them. apply_plan must stage through temporaries and preserve both files.
+    a = tmp_path / "a.txt"
+    b = tmp_path / "b.txt"
+    a.write_text("content-A", encoding="utf-8")
+    b.write_text("content-B", encoding="utf-8")
+
+    ops = [RenameOp(source=a, target=b), RenameOp(source=b, target=a)]
+    assert apply_plan(ops) == 2
+
+    # Contents swapped, and no stray temporary files were left behind.
+    assert a.read_text(encoding="utf-8") == "content-B"
+    assert b.read_text(encoding="utf-8") == "content-A"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.txt", "b.txt"]
+
+
+def test_apply_plan_handles_chain_rename(tmp_path: Path) -> None:
+    # a -> b while b -> c: b is both a target and a source (a chain).
+    a = tmp_path / "a.txt"
+    b = tmp_path / "b.txt"
+    a.write_text("A", encoding="utf-8")
+    b.write_text("B", encoding="utf-8")
+
+    ops = [
+        RenameOp(source=a, target=b),
+        RenameOp(source=b, target=tmp_path / "c.txt"),
+    ]
+    assert apply_plan(ops) == 2
+    assert (tmp_path / "b.txt").read_text(encoding="utf-8") == "A"
+    assert (tmp_path / "c.txt").read_text(encoding="utf-8") == "B"
+    assert not (tmp_path / "a.txt").exists()
 
 
 def test_collision_exit_code(runner, tmp_path: Path) -> None:

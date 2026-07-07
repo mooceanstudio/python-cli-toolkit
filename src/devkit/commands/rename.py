@@ -136,6 +136,49 @@ def _validate_plan(ops: Sequence[RenameOp]) -> None:
             )
 
 
+def _needs_staging(changed: Sequence[RenameOp]) -> bool:
+    """Return ``True`` when a target reuses another operation's source name.
+
+    Such chains and cycles (for example ``a -> b`` while ``b -> c``) cannot be
+    applied by a naive sequential rename without risking data loss, so they are
+    routed through temporary staging names instead.
+    """
+
+    targets = {op.target for op in changed}
+    sources = {op.source for op in changed}
+    return bool(targets & sources)
+
+
+def apply_plan(ops: Sequence[RenameOp]) -> int:
+    """Execute a validated rename plan on disk and return the number renamed.
+
+    Operations that reuse another operation's source name are performed in two
+    phases via unique temporary names so chains and cycles apply atomically
+    without ever clobbering a file that is still pending a rename.
+
+    Raises:
+        OSError: If the underlying filesystem rename fails.
+    """
+
+    changed = [op for op in ops if op.changed]
+    if not changed:
+        return 0
+
+    if not _needs_staging(changed):
+        for op in changed:
+            op.source.rename(op.target)
+        return len(changed)
+
+    staged: List[tuple[Path, Path]] = []
+    for index, op in enumerate(changed):
+        tmp = op.source.with_name(f".devkit-tmp-{index}-{op.target.name}")
+        op.source.rename(tmp)
+        staged.append((tmp, op.target))
+    for tmp, target in staged:
+        tmp.rename(target)
+    return len(changed)
+
+
 def _render_plan(ops: Sequence[RenameOp]) -> None:
     """Render the rename plan as a preview table."""
 
@@ -225,16 +268,13 @@ def rename_command(
         )
         return
 
-    renamed = 0
-    for op in changes:
-        try:
-            op.source.rename(op.target)
-            renamed += 1
-        except OSError as exc:  # pragma: no cover - depends on FS permissions
-            print_error(f"failed to rename {op.source.name}: {exc}")
-            raise SystemExit(ExitCode.FAILURE)
+    try:
+        renamed = apply_plan(ops)
+    except OSError as exc:  # pragma: no cover - depends on FS permissions
+        print_error(f"failed to rename files: {exc}")
+        raise SystemExit(ExitCode.FAILURE)
 
     print_success(f"renamed {renamed} file(s).")
 
 
-__all__ = ["rename_command", "build_plan", "RenameOp", "RenamePlanError"]
+__all__ = ["rename_command", "build_plan", "apply_plan", "RenameOp", "RenamePlanError"]

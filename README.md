@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
 [![Built with Click](https://img.shields.io/badge/CLI-Click%208-orange.svg)](https://click.palletsprojects.com/)
 [![Rich output](https://img.shields.io/badge/output-Rich-purple.svg)](https://rich.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/tests-49%20passing-brightgreen.svg)](#testing)
+[![Tests](https://img.shields.io/badge/tests-51%20passing-brightgreen.svg)](#testing)
 [![Coverage](https://img.shields.io/badge/coverage-92%25-brightgreen.svg)](#testing)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](#license)
 
@@ -38,7 +38,7 @@ Commands:
   `stderr`, and every command returns a **documented, stable exit code**.
 - **Configurable** — layer defaults from a JSON config file discovered via a
   clear precedence chain, or override per invocation.
-- **Genuinely tested** — 49 `pytest` cases driven through Click's `CliRunner`,
+- **Genuinely tested** — 51 `pytest` cases driven through Click's `CliRunner`,
   covering happy paths, edge cases and exit codes (92% line/branch coverage).
 
 ---
@@ -257,7 +257,7 @@ pytest --cov           # with a coverage report
 Expected result:
 
 ```
-49 passed
+51 passed
 TOTAL coverage 92%
 ```
 
