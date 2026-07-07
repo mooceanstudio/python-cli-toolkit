@@ -1,0 +1,6 @@
+{
+  "token_length": 32,
+  "token_format": "hex",
+  "notes_path": "~/.local/share/devkit/notes.json",
+  "stats_exclude": [".git", "__pycache__", "node_modules", ".venv", "dist"]
+}
